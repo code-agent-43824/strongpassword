@@ -40,11 +40,25 @@ runs both on every push. There is no linter, formatter or build step, and no npm
 - No analytics and no password backend; the site is static (`ROADMAP.md`).
 - No OAuth, A2A, commerce or other integrations added only to raise an agent-readiness score
   (`ROADMAP.md`, section 5).
+- Deployment is automatic on push to `main` (owner's decision, 2026-12-12), following the
+  pipeline of the owner's other projects.
 - The goal-password bit count is an explicit full-character-search estimate that excludes dictionary
   and goal-aware guessing; the UI and docs must keep saying so (`README.md`).
 
 ## Deployment
 
-Production is https://strongpassword.site. Per the examples in `deploy/`, Caddy serves the static files from
-`/var/www/strongpassword` and proxies `/mcp` to `mcp-server.js`, which runs as a systemd unit.
-No workflow in this repository deploys, so deployment is manual (AGENTS.md §6).
+- **A push to `main` deploys to production** through CI (job `deploy-production` in
+  `.github/workflows/check.yml`), after the `test` job and unless the head commit message
+  contains `[skip deploy]`. Commits that change no runtime file (docs, agent instructions) carry
+  `[skip deploy]`. The deploy needs no manual work on the server, so any agent may push and
+  thereby deploy.
+- `scripts/deploy-production.sh` runs on the server: it builds an immutable release, reruns the
+  tests on the server's Node, smoke-tests an MCP canary, switches the `/var/www/strongpassword`
+  symlink atomically, restarts the MCP unit and rolls back on any failed check.
+  `test/deploy-production.test.js` runs it against a fake server.
+- Until the `production` environment on GitHub has its `PRODUCTION_*` settings the job only warns
+  and deploys nothing. One-time setup, verification and manual rollback: `docs/OPERATIONS.md`.
+- After a deploy, read the `deploy-production` job log (a successful run prints `deployed <sha>`)
+  and check https://strongpassword.site/mcp/health.
+- The files in `deploy/` are reference copies that CI never applies; changing them is manual
+  work on the server.

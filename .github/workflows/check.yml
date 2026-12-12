@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -14,3 +17,72 @@ jobs:
           node-version: 22
       - run: npm test
       - run: npm run check
+
+  deploy-production:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[skip deploy]')
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+
+    steps:
+      # Until the production environment is configured the job only warns, so main stays green.
+      # A partial configuration is an error.
+      - name: Check deploy configuration
+        id: config
+        env:
+          DEPLOY_HOST: ${{ vars.PRODUCTION_HOST }}
+          DEPLOY_USER: ${{ vars.PRODUCTION_USER }}
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
+        run: |
+          count=0
+          for value in "$DEPLOY_HOST" "$DEPLOY_USER" "$SSH_KEY" "$KNOWN_HOSTS"; do
+            if [[ -n "$value" ]]; then count=$((count + 1)); fi
+          done
+          if (( count == 0 )); then
+            echo "::warning::Not deployed: the production environment has no PRODUCTION_* settings (docs/OPERATIONS.md)."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          elif (( count < 4 )); then
+            echo "::error::The production environment needs PRODUCTION_HOST, PRODUCTION_USER, PRODUCTION_SSH_KEY and PRODUCTION_KNOWN_HOSTS."
+            exit 1
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out verified revision
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Configure pinned production host
+        if: steps.config.outputs.configured == 'true'
+        env:
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
+        run: |
+          install -d -m 0700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 0600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+
+      - name: Build immutable source archive
+        if: steps.config.outputs.configured == 'true'
+        run: git archive --format=tar.gz --output="${RUNNER_TEMP}/release-${GITHUB_SHA}.tar.gz" "${GITHUB_SHA}"
+
+      # The archive goes to the deploy user's home; the script from that same revision
+      # builds the release under /var/www and switches the webroot.
+      - name: Upload and deploy with automatic rollback
+        if: steps.config.outputs.configured == 'true'
+        env:
+          DEPLOY_HOST: ${{ vars.PRODUCTION_HOST }}
+          DEPLOY_USER: ${{ vars.PRODUCTION_USER }}
+        run: |
+          target="${DEPLOY_USER}@${DEPLOY_HOST}"
+          ssh_options=(-o BatchMode=yes -o ServerAliveInterval=30)
+          archive="release-${GITHUB_SHA}.tar.gz"
+          ssh "${ssh_options[@]}" "$target" 'mkdir -p strongpassword-deploy/incoming'
+          scp "${ssh_options[@]}" "${RUNNER_TEMP}/${archive}" "${target}:strongpassword-deploy/incoming/${archive}"
+          ssh "${ssh_options[@]}" "$target" "set -euo pipefail; archive=\"\$HOME/strongpassword-deploy/incoming/${archive}\"; unpack=\$(mktemp -d); trap 'rm -rf -- \"\$unpack\" \"\$archive\"' EXIT; tar -xzf \"\$archive\" -C \"\$unpack\" scripts/deploy-production.sh; bash \"\$unpack/scripts/deploy-production.sh\" '${GITHUB_SHA}' \"\$archive\""
