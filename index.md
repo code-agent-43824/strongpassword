@@ -6,6 +6,7 @@ StrongPassword is a private, client-side strong password generator.
 
 - Generates passwords entirely in the browser.
 - Uses the Web Crypto API through `crypto.getRandomValues()`, not `Math.random()`.
+- Never uses look-alike characters such as O, 0, I, and l.
 - Supports eight purpose levels for one-time, social, AI, government, banking,
   primary-email/password-manager, infrastructure, and recovery scenarios.
 - Shows a live eight-card level ladder. Random defaults progress from 10 to 22
