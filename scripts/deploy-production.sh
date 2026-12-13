@@ -109,6 +109,16 @@ else
   wait_for_health "http://127.0.0.1:${canary_port}"
   stop_canary
 
+  # Publish only the site: drop the development files listed in scripts/dev-only.txt.
+  mapfile -t dev_only < <(grep -v -e '^#' -e '^$' scripts/dev-only.txt)
+  for entry in "${dev_only[@]}"; do
+    if [[ "${entry}" == */* || "${entry}" == . || "${entry}" == .. ]]; then
+      echo "scripts/dev-only.txt: not a top-level name: ${entry}" >&2
+      exit 1
+    fi
+    rm -rf -- "${staging_dir:?}/${entry}"
+  done
+
   printf '%s\n' "${revision}" > .release-revision
   cd /
   mv -- "${staging_dir}" "${release_dir}"

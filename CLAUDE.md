@@ -60,5 +60,8 @@ runs both on every push. There is no linter, formatter or build step, and no npm
   and deploys nothing. One-time setup, verification and manual rollback: `docs/OPERATIONS.md`.
 - After a deploy, read the `deploy-production` job log (a successful run prints `deployed <sha>`)
   and check https://strongpassword.site/mcp/health.
+- A release holds only the site: after the server-side tests the deploy drops every top-level
+  entry listed in `scripts/dev-only.txt`. A new top-level file or directory that is not for the
+  site goes into that list, or it becomes public.
 - The files in `deploy/` are reference copies that CI never applies; changing them is manual
   work on the server.

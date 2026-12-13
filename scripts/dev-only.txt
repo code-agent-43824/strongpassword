@@ -1,0 +1,12 @@
+# Top-level entries that the deploy drops from a release after the server-side
+# tests: they are for development, not for the site. One name per line.
+.github
+.gitignore
+AGENTS.md
+CLAUDE.md
+README.md
+ROADMAP.md
+deploy
+docs
+scripts
+test

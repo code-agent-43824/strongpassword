@@ -24,6 +24,7 @@ function setupServer(t, { failingTest = false, stalePublicSite = false } = {}) {
   mkdirSync(join(fixture, "scripts"), { recursive: true });
   mkdirSync(join(fixture, "test"));
   cpSync(script, join(fixture, "scripts/deploy-production.sh"));
+  cpSync(join(root, "scripts/dev-only.txt"), join(fixture, "scripts/dev-only.txt"));
   cpSync(join(root, "mcp-server.js"), join(fixture, "mcp-server.js"));
   writeFileSync(join(fixture, "index.html"), "<p>new release</p>\n");
   writeFileSync(join(fixture, "package.json"), JSON.stringify({
@@ -88,6 +89,10 @@ test("first deploy keeps the hand-copied webroot and switches to the release", (
   assert.equal(readlinkSync(siteRoot), join(releasesDir, revision));
   assert.equal(readFileSync(join(siteRoot, ".release-revision"), "utf8"), `${revision}\n`);
   assert.match(readFileSync(log, "utf8"), /restart strongpassword-mcp\.service/);
+  assert.ok(existsSync(join(siteRoot, "mcp-server.js")));
+  assert.ok(existsSync(join(siteRoot, "package.json")), "mcp-server.js needs it to load as a module");
+  assert.equal(existsSync(join(siteRoot, "test")), false);
+  assert.equal(existsSync(join(siteRoot, "scripts")), false);
 
   const previous = /previous=(.+)/.exec(result.stdout)[1];
   assert.match(previous, /pre-cicd-/);
@@ -121,4 +126,17 @@ test("rejects a revision that is not a full SHA", (t) => {
 
   assert.equal(result.status, 2);
   assert.match(result.stderr, /40-character/);
+});
+
+test("every development entry the deploy drops exists in the repository", () => {
+  // No git here: on the server this runs in an unpacked archive.
+  const devOnly = readFileSync(join(root, "scripts/dev-only.txt"), "utf8")
+    .split("\n").filter((line) => line && !line.startsWith("#"));
+
+  for (const entry of devOnly) {
+    assert.ok(existsSync(join(root, entry)), `scripts/dev-only.txt lists a missing entry: ${entry}`);
+  }
+  for (const sitePath of ["index.html", "app.js", "src", ".well-known", "mcp-server.js", "package.json"]) {
+    assert.ok(existsSync(join(root, sitePath)) && !devOnly.includes(sitePath), `${sitePath} must reach the site`);
+  }
 });
