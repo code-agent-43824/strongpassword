@@ -151,7 +151,7 @@ export function handleJsonRpc(message) {
         },
         serverInfo: {
           name: "strongpassword-readonly",
-          version: "1.0.0"
+          version: "1.1.0"
         },
         instructions:
           "Read-only MCP endpoint for public StrongPassword site information. It does not generate, store, log, or transmit passwords."

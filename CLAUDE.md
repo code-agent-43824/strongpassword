@@ -29,7 +29,7 @@ runs both on every push. There is no linter, formatter or build step, and no npm
 - MCP metadata is duplicated by value: the server version in `.well-known/mcp.json`,
   `.well-known/mcp/server-card.json`, `.well-known/openapi.json` and `serverInfo` in `mcp-server.js`;
   the protocol version in `PROTOCOL_VERSION` (`mcp-server.js`) and the two `.well-known` MCP files.
-  Change them together.
+  Change them together; `test/mcp-server.test.js` fails when they differ.
 - `PRESETS` in `src/password-core.js` is an alias of `PURPOSE_PROFILES`.
 
 ## Settled decisions

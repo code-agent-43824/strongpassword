@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { request } from "node:http";
 import { test } from "node:test";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { createServer as createNetServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createServer, handleJsonRpc } from "../mcp-server.js";
 
 test("initializes as a read-only MCP server", () => {
@@ -150,4 +156,46 @@ test("refuses tool calls", () => {
 
   assert.equal(response.error.code, -32601);
   assert.match(response.error.message, /read-only/);
+});
+
+test("publishes the same server and protocol versions as the discovery files", () => {
+  const { result } = handleJsonRpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} });
+  const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
+  const mcp = read(".well-known/mcp.json");
+  const card = read(".well-known/mcp/server-card.json");
+  const openapi = read(".well-known/openapi.json");
+
+  for (const version of [mcp.serverInfo.version, card.serverInfo.version, openapi.info.version]) {
+    assert.equal(version, result.serverInfo.version);
+  }
+  assert.equal(mcp.protocolVersion, result.protocolVersion);
+  assert.equal(card.protocolVersion, result.protocolVersion);
+});
+
+// In production systemd starts the server through the /var/www/strongpassword symlink.
+test("starts when launched through a symlinked directory", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "mcp-link-"));
+  const link = join(dir, "webroot");
+  symlinkSync(fileURLToPath(new URL("..", import.meta.url)), link);
+  const port = await new Promise((resolve) => {
+    const probe = createNetServer().listen(0, "127.0.0.1", () => {
+      const { port: free } = probe.address();
+      probe.close(() => resolve(free));
+    });
+  });
+  const child = spawn(process.execPath, [join(link, "mcp-server.js")], {
+    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" },
+    stdio: "ignore"
+  });
+  t.after(() => {
+    child.kill();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  let body = "";
+  for (let attempt = 0; attempt < 50 && !body.includes('"ok":true'); attempt += 1) {
+    body = await fetch(`http://127.0.0.1:${port}/mcp/health`).then((r) => r.text()).catch(() => "");
+    if (!body) await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.match(body, /"ok":true/);
 });
