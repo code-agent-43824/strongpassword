@@ -1,54 +1,64 @@
 # StrongPassword
 
-Private client-side generator for strong passwords.
+Приватный генератор сложных паролей, работающий целиком в браузере.
+Сайт: https://strongpassword.site.
 
-## What it does
+## Что он делает
 
-- Generates passwords entirely in the browser.
-- Uses crypto.getRandomValues(), not Math.random().
-- Guarantees that generated passwords include the selected character groups.
-- Supports eight visibly distinct purpose levels from one-time services to
-  recovery codes. Random defaults progress from 10 to 22 characters and
-  deliberately alternate symbol compatibility.
-- Presents mode as a two-position switch and all eight purposes as an
-  at-a-glance keyboard-accessible card grid instead of dropdown menus.
-- Includes an optional goal-password mode that estimates the readable phrase
-  character by character and appends grouped random digits and symbols only
-  when the selected profile needs them.
-- Highlights the selected level card and explains whether a goal profile added
-  a suffix or the phrase already exceeded its minimum.
-- Shows local entropy and brute-force estimates.
-- Ships as a static site. No backend is required.
+- Генерирует пароли только в браузере через `crypto.getRandomValues()`, а не `Math.random()`.
+- Гарантирует, что в пароле есть каждая выбранная группа символов. Похожие символы
+  (O, 0, I, l и подобные) не используются никогда.
+- Предлагает восемь заметно различающихся уровней назначения — от одноразовых сервисов
+  до резервных кодов. Длина и символы по умолчанию для каждого уровня заданы
+  в `PURPOSE_PROFILES` (`src/password-core.js`): длина растёт с уровнем, поддержка символов
+  намеренно чередуется.
+- Показывает режим двухпозиционным переключателем, а все восемь назначений — сеткой
+  карточек, доступной с клавиатуры, вместо выпадающих списков.
+- Включает необязательный режим пароля-цели: читаемая фраза оценивается посимвольно,
+  а случайные цифры и символы группами дописываются, только когда выбранному профилю
+  их не хватает.
+- Подсвечивает выбранный уровень и объясняет, добавил ли профиль хвост или фраза уже
+  превысила минимум.
+- Показывает локальную оценку энтропии и времени перебора.
+- Это статический сайт: серверная часть для паролей не нужна.
 
-## Run locally
+## Локальный запуск
 
-Any static file server works:
+Подойдёт любой статический сервер:
 
-    npx http-server . -p 3002 -c-1
+```bash
+npx http-server . -p 3002 -c-1
+```
 
-Then open http://localhost:3002.
+Затем откройте http://localhost:3002.
 
-The optional read-only MCP endpoint can run alongside the static site:
+Рядом можно запустить необязательный MCP-сервер только для чтения:
 
-    npm run start:mcp
+```bash
+npm run start:mcp
+```
 
-It listens on http://127.0.0.1:3003/mcp by default and exposes only public
-site resources and prompts. It deliberately provides no tools and does not
-generate, receive, store or log passwords.
+Адрес и порт задают переменные `HOST` и `PORT` (см. `mcp-server.js`). Сервер отдаёт только
+публичные ресурсы и подсказки сайта. Инструментов у него намеренно нет: он не генерирует,
+не принимает, не хранит и не журналирует пароли.
 
-## Verify
+## Проверка
 
-    npm test
-    npm run check
+```bash
+npm test
+npm run check
+```
 
-## Privacy
+## Приватность
 
-Passwords are generated in the browser and are never sent to a server. The deployed site should be served with restrictive security headers and without analytics.
+Пароли генерируются в браузере и никогда не отправляются на сервер. Сайт должен
+отдаваться со строгими заголовками безопасности и без аналитики.
 
-Goal text is also processed only in the browser. Its displayed bit count is an
-explicit full-character-search estimate that excludes dictionary and
-goal-aware guessing; it must not be read as measured entropy of human language.
+Текст цели тоже обрабатывается только в браузере. Показанное число бит — явная оценка
+полного посимвольного перебора, не учитывающая словарный и целевой подбор; её нельзя
+считать измеренной энтропией человеческого языка.
 
-The MCP endpoint follows the same posture: it is for public site metadata only.
+MCP-сервер следует тем же принципам: он только для публичных метаданных сайта.
 
-See [ROADMAP.md](ROADMAP.md) for the ordered product plan.
+Порядок развития продукта — в [docs/ROADMAP.md](docs/ROADMAP.md), текущее состояние —
+в [docs/STATUS.md](docs/STATUS.md), деплой — в [docs/OPERATIONS.md](docs/OPERATIONS.md).

@@ -75,8 +75,3 @@ sudo ln -sfn /var/www/strongpassword-releases/<sha> /var/www/strongpassword.next
 sudo mv -Tf /var/www/strongpassword.next /var/www/strongpassword
 sudo systemctl restart strongpassword-mcp.service
 ```
-
-
-## Статус: автодеплой включён (2026-12-13)
-
-Окружение `production` заполнено (хост strongpassword.site, пользователь opc), деплой-ключ и sudoers настроены на сервере. Первый успешный прогон: run 49116172882 (commit 1399232). Попутно починены два бага, которые прогон вскрыл: (1) `deploy-production.sh` ставил каталог Node в начало PATH и затенял stub curl само-тестов на серверах с Node в `/usr/bin`; (2) `mcp-server.js` сравнивал пути без realpath — при запуске через симлинк webroot сервис молча завершался. Коммиты 7b1380e и 1399232.

@@ -36,10 +36,10 @@ runs both on every push. There is no linter, formatter or build step, and no npm
 
 - The MCP endpoint is read-only and exposes no tools: it never generates, receives, stores or logs
   passwords or goal text. Reason: passwords and goals must stay on the user's device (`README.md`,
-  `ROADMAP.md`).
-- No analytics and no password backend; the site is static (`ROADMAP.md`).
+  `docs/ROADMAP.md`).
+- No analytics and no password backend; the site is static (`docs/ROADMAP.md`).
 - No OAuth, A2A, commerce or other integrations added only to raise an agent-readiness score
-  (`ROADMAP.md`, section 5).
+  (`docs/ROADMAP.md`, section 5).
 - Deployment is automatic on push to `main` (owner's decision, 2026-12-12), following the
   pipeline of the owner's other projects.
 - The goal-password bit count is an explicit full-character-search estimate that excludes dictionary
