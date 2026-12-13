@@ -16,8 +16,9 @@ Push в `main` выкатывает сайт и MCP-сервис на strongpass
      попадают только файлы сайта;
    - атомарно переключает симлинк `/var/www/strongpassword` на новый релиз и перезапускает
      `strongpassword-mcp.service`;
-   - проверяет локальный и публичный `/mcp/health`, а также то, что главная страница
-     отдаёт `index.html` нового релиза.
+   - проверяет локальный и публичный `/mcp/health`, то, что главная страница отдаёт
+     `index.html` нового релиза, и что заголовок `x-markdown-tokens` равен числу слов
+     `index.md` нового релиза.
 3. Если любая проверка после переключения падает, скрипт сам возвращает симлинк на прежний
    релиз и перезапускает сервис.
 4. Хранятся последние релизы (их число задаёт `KEEP_RELEASES` в скрипте) и предыдущий.
@@ -58,7 +59,22 @@ Push в `main` выкатывает сайт и MCP-сервис на strongpass
    - Variables: `PRODUCTION_HOST` = `strongpassword.site`, `PRODUCTION_USER` = пользователь из п. 1;
    - Secrets: `PRODUCTION_SSH_KEY` = приватный ключ `strongpassword-deploy`,
      `PRODUCTION_KNOWN_HOSTS` = строка из п. 3.
-5. **Первый деплой** — следующий push в `main` или «Re-run» последнего запуска Check.
+5. **Заголовок `x-markdown-tokens`.** В конфиге Caddy на сервере замените фиксированное
+   число на чтение файла из релиза, как в `deploy/caddy.example`:
+
+   ```
+   header x-markdown-tokens "{file./var/www/strongpassword/.markdown-tokens}"
+   ```
+
+   Затем `sudo systemctl reload caddy` и проверка:
+
+   ```bash
+   curl -sI -H 'Accept: text/markdown' https://strongpassword.site/ | grep -i x-markdown-tokens
+   ```
+
+   Значение должно совпасть с `cat /var/www/strongpassword/.markdown-tokens`. Пока в конфиге
+   стоит фиксированное число, деплой, который меняет `index.md`, откатится.
+6. **Первый деплой** — следующий push в `main` или «Re-run» последнего запуска Check.
    Скрипт переносит нынешний вручную скопированный каталог в
    `/var/www/strongpassword-releases/pre-cicd-<время>` и ставит на его место симлинк.
 

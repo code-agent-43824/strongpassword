@@ -16,7 +16,7 @@ const realCurl = spawnSync("sh", ["-c", "command -v curl"], { encoding: "utf8" }
 // A server in a temporary directory: sudo runs the command as is, systemctl only
 // records calls, and curl answers for the public site and the MCP service from
 // the webroot. Requests to the canary go to the real curl.
-function setupServer(t, { failingTest = false, stalePublicSite = false } = {}) {
+function setupServer(t, { failingTest = false, stalePublicSite = false, fixedMarkdownTokens = "" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "deploy-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -27,6 +27,7 @@ function setupServer(t, { failingTest = false, stalePublicSite = false } = {}) {
   cpSync(join(root, "scripts/dev-only.txt"), join(fixture, "scripts/dev-only.txt"));
   cpSync(join(root, "mcp-server.js"), join(fixture, "mcp-server.js"));
   writeFileSync(join(fixture, "index.html"), "<p>new release</p>\n");
+  writeFileSync(join(fixture, "index.md"), "# New release\n\nthree more words\n");
   writeFileSync(join(fixture, "package.json"), JSON.stringify({
     type: "module",
     scripts: { check: "node --check mcp-server.js" }
@@ -51,6 +52,11 @@ function setupServer(t, { failingTest = false, stalePublicSite = false } = {}) {
     systemctl: `#!/bin/sh\necho "$*" >> "${log}"\n[ "$1" = show ] && echo active\nexit 0\n`,
     curl: `#!/bin/sh
 for arg; do url="$arg"; done
+# Caddy's {file.*} placeholder: the header comes from the live webroot.
+case "$*" in *text/markdown*)
+  printf 'HTTP/2 200\r\nx-markdown-tokens: %s\r\n\r\n' "${fixedMarkdownTokens || `$(cat "${siteRoot}/.markdown-tokens")`}"
+  exit 0 ;;
+esac
 case "$url" in
   https://stub.invalid/*/mcp/health) echo '{"ok":true}' ;;
   https://stub.invalid/public/) ${stalePublicSite ? "echo stale" : `cat "${siteRoot}/index.html"`} ;;
@@ -88,6 +94,7 @@ test("first deploy keeps the hand-copied webroot and switches to the release", (
   assert.match(result.stdout, new RegExp(`deployed ${revision}`));
   assert.equal(readlinkSync(siteRoot), join(releasesDir, revision));
   assert.equal(readFileSync(join(siteRoot, ".release-revision"), "utf8"), `${revision}\n`);
+  assert.equal(readFileSync(join(siteRoot, ".markdown-tokens"), "utf8"), "6\n");
   assert.match(readFileSync(log, "utf8"), /restart strongpassword-mcp\.service/);
   assert.ok(existsSync(join(siteRoot, "mcp-server.js")));
   assert.ok(existsSync(join(siteRoot, "package.json")), "mcp-server.js needs it to load as a module");
@@ -107,6 +114,15 @@ test("a failing check after the switch rolls back to the previous webroot", (t) 
   assert.match(result.stderr, /rollback completed/);
   assert.match(realpathSync(siteRoot), /pre-cicd-/);
   assert.equal(readFileSync(join(siteRoot, "index.html"), "utf8"), "<p>hand-copied</p>\n");
+});
+
+test("a stale x-markdown-tokens header rolls the release back", (t) => {
+  const { deploy, siteRoot } = setupServer(t, { fixedMarkdownTokens: "346" });
+  const result = deploy();
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /x-markdown-tokens is '346', index.md has 6 words/);
+  assert.match(realpathSync(siteRoot), /pre-cicd-/);
 });
 
 test("a release whose tests fail never goes live", (t) => {

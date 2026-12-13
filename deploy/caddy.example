@@ -23,7 +23,8 @@ strongpassword.site {
 	handle @markdownHome {
 		header Content-Type "text/markdown; charset=utf-8"
 		header Vary "Accept"
-		header x-markdown-tokens "346"
+		# Written by scripts/deploy-production.sh into each release; read on every request.
+		header x-markdown-tokens "{file./var/www/strongpassword/.markdown-tokens}"
 		rewrite * /index.md
 		file_server
 	}

@@ -119,6 +119,10 @@ else
     rm -rf -- "${staging_dir:?}/${entry}"
   done
 
+  # Caddy sends this as x-markdown-tokens through {file.*} (deploy/caddy.example):
+  # the word count of index.md, the measure the header has always used.
+  LC_ALL=C wc -w < index.md | tr -d ' ' > .markdown-tokens
+
   printf '%s\n' "${revision}" > .release-revision
   cd /
   mv -- "${staging_dir}" "${release_dir}"
@@ -146,6 +150,11 @@ wait_for_health "${mcp_url}"
 wait_for_health "${public_url}"
 curl --fail --silent --show-error --max-time 10 "${public_url}/" | cmp -s - "${release_dir}/index.html" \
   || { echo "${public_url}/ does not serve the new release" >&2; exit 1; }
+markdown_tokens="$(curl --fail --silent --show-error --max-time 10 --output /dev/null --dump-header - \
+  --header 'Accept: text/markdown' "${public_url}/" | tr -d '\r' | sed -n 's/^x-markdown-tokens: *//Ip')"
+expected_tokens="$(LC_ALL=C wc -w < "${release_dir}/index.md" | tr -d ' ')"
+[[ "${markdown_tokens}" == "${expected_tokens}" ]] \
+  || { echo "x-markdown-tokens is '${markdown_tokens}', index.md has ${expected_tokens} words (docs/OPERATIONS.md)" >&2; exit 1; }
 [[ "$(readlink -f -- "${site_root}")" == "${release_dir}" ]]
 [[ "$(systemctl show "${service_name}" -p ActiveState --value)" == active ]]
 switched=0

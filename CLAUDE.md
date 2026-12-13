@@ -23,9 +23,11 @@ runs both on every push. There is no linter, formatter or build step, and no npm
 - The generator page exists three times: `index.html`, `ru/index.html`, `en/index.html`. They differ
   in `lang`, canonical and alternate URLs and localized text; a markup change goes into all three.
 - UI strings live in the `dictionary` object in `app.js`, one block per language; both change together.
-- `index.md` is the markdown home page served for `Accept: text/markdown`. `deploy/caddy.example`
-  advertises its size in the `x-markdown-tokens` header, which has been updated by hand whenever
-  `index.md` changed; nothing checks it.
+- `index.md` is the markdown home page served for `Accept: text/markdown`. Its `x-markdown-tokens`
+  header is the word count of `index.md` (`wc -w`): the deploy writes it to `.markdown-tokens` in
+  the release, Caddy reads that file through `{file.*}` (`deploy/caddy.example`), and the deploy
+  rolls back if the live header disagrees. A server whose Caddy still has a fixed number fails
+  every deploy that changes `index.md`.
 - MCP metadata is duplicated by value: the server version in `.well-known/mcp.json`,
   `.well-known/mcp/server-card.json`, `.well-known/openapi.json` and `serverInfo` in `mcp-server.js`;
   the protocol version in `PROTOCOL_VERSION` (`mcp-server.js`) and the two `.well-known` MCP files.
