@@ -1,5 +1,6 @@
 import http from "node:http";
 import { fileURLToPath } from "node:url";
+import { realpathSync } from "node:fs";
 
 const PROTOCOL_VERSION = "2025-11-25";
 const SUPPORTED_PROTOCOL_VERSIONS = new Set([PROTOCOL_VERSION, "2025-03-26"]);
@@ -347,7 +348,17 @@ function readBody(request) {
   });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Compare real paths: under systemd the entry path goes through the
+// /var/www/strongpassword symlink, while import.meta.url is already canonical.
+function sameFile(a, b) {
+  try {
+    return realpathSync(a) === realpathSync(b);
+  } catch {
+    return a === b;
+  }
+}
+
+if (process.argv[1] && sameFile(process.argv[1], fileURLToPath(import.meta.url))) {
   createServer().listen(PORT, HOST, () => {
     console.error(`StrongPassword read-only MCP listening on http://${HOST}:${PORT}/mcp`);
   });
