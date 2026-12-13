@@ -66,7 +66,7 @@ The UI lets the user choose password length and character groups. Look-alike cha
 
 ## How do I make a safe password?
 
-Use a unique password for every service. StrongPassword has eight visibly distinct purpose levels. Random defaults progress from 10 to 22 characters and alternate symbol compatibility; goal-password minimums rise from about two years for a disposable service to at least 100 years for critical accounts. Use stronger account protection, a password manager, and MFA for important services.
+Use a unique password for every service. StrongPassword has eight visibly distinct purpose levels. Random defaults progress from 10 to 22 characters and alternate symbol compatibility; goal-password minimums rise from about two years for a disposable service to about 117 years for recovery codes. Use stronger account protection, a password manager, and MFA for important services.
 
 ## Should I reuse a strong password?
 
