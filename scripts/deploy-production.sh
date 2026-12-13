@@ -84,7 +84,9 @@ on_exit() {
 }
 trap on_exit EXIT
 
-PATH="$(dirname -- "${node_bin}"):${PATH}"
+# Append the Node directory rather than prepend: on servers whose Node lives in
+# /usr/bin this would otherwise shadow PATH stubs (curl) in deploy self-tests.
+PATH="${PATH}:$(dirname -- "${node_bin}")"
 echo "node $("${node_bin}" --version)"
 
 if [[ -e "${release_dir}" ]]; then
