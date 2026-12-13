@@ -1,8 +1,8 @@
+// Look-alike characters (i, l, o, I, O, 0, 1) are left out of every set.
 const LOWER = "abcdefghjkmnpqrstuvwxyz";
 const UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const DIGITS = "23456789";
 const SYMBOLS = "!@#$%&*?_-";
-const AMBIGUOUS = "il1IoO0|\\/\x60'\";~<>";
 const GOAL_DIGITS = "23456789";
 const GOAL_SYMBOLS = "!@#$%&*?";
 const GOAL_STEM_MAX_LENGTH = 32;
@@ -41,8 +41,7 @@ export function normalizeOptions(options = {}) {
     lower: merged.lower !== false,
     upper: merged.upper !== false,
     digits: merged.digits !== false,
-    symbols: merged.symbols !== false,
-    avoidAmbiguous: merged.avoidAmbiguous !== false
+    symbols: merged.symbols !== false
   };
 }
 
@@ -55,23 +54,19 @@ export function characterGroups(options) {
   if (normalized.digits) groups.push(DIGITS);
   if (normalized.symbols) groups.push(SYMBOLS);
 
-  const cleaned = groups
-    .map((group) => normalized.avoidAmbiguous ? removeCharacters(group, AMBIGUOUS) : group)
-    .filter(Boolean);
-
-  if (cleaned.length === 0) {
+  if (groups.length === 0) {
     throw Object.assign(new Error("At least one character group must be enabled."), {
       code: "no_character_groups"
     });
   }
 
-  if (normalized.length < cleaned.length) {
+  if (normalized.length < groups.length) {
     throw Object.assign(new Error("Password length is too short for the selected groups."), {
       code: "length_too_short"
     });
   }
 
-  return cleaned;
+  return groups;
 }
 
 export function generatePassword(options = {}, random = secureRandomInt) {
@@ -252,11 +247,6 @@ function shuffle(items, random) {
     [copy[index], copy[swapIndex]] = [copy[swapIndex], copy[index]];
   }
   return copy;
-}
-
-function removeCharacters(input, characters) {
-  const blocked = new Set([...characters]);
-  return [...input].filter((char) => !blocked.has(char)).join("");
 }
 
 function normalizeGoal(goal) {

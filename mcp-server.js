@@ -53,7 +53,7 @@ Generated passwords and personal goal text are not sent to a StrongPassword back
 
 The browser generator uses Web Crypto API random values, not Math.random().
 
-The UI lets the user choose password length, character groups, and whether to avoid ambiguous characters. Password quality estimates are informational and do not replace a password manager, unique passwords per service, or multi-factor authentication.
+The UI lets the user choose password length and character groups. Look-alike characters such as O, 0, I and l are never used. Password quality estimates are informational and do not replace a password manager, unique passwords per service, or multi-factor authentication.
 `
   },
   {

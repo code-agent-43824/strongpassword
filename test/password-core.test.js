@@ -53,6 +53,12 @@ describe("password core", () => {
     assert.match(password, /[!@#$%^&*()\-_=+\[\]{}:,.?]/);
   });
 
+  it("never offers look-alike characters", () => {
+    const pool = characterGroups({ symbols: true }).join("");
+
+    assert.doesNotMatch(pool, /[ilo0IO1|`'";~<>\\/]/);
+  });
+
   it("estimates stronger entropy for longer passwords", () => {
     const shortEntropy = estimateEntropy("A2b!A2b!", { length: 8 });
     const longEntropy = estimateEntropy("A2b!A2b!A2b!A2b!", { length: 16 });
