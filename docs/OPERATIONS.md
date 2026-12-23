@@ -78,6 +78,28 @@ Push в `main` выкатывает сайт и MCP-сервис на strongpass
    Скрипт переносит нынешний вручную скопированный каталог в
    `/var/www/strongpassword-releases/pre-cicd-<время>` и ставит на его место симлинк.
 
+## Правки конфига Caddy
+
+CI конфиг Caddy не трогает: `deploy/caddy.example` — образец, и каждую его правку владелец
+переносит на сервер руками, затем `sudo systemctl reload caddy`.
+
+- **`Vary: Accept` у HTML-версии главной** (2026-12-23). Рядом со строкой `@homepage path /`
+  добавьте:
+
+  ```
+  header @homepage Vary "Accept"
+  ```
+
+  Проверка — оба ответа должны содержать `vary: Accept`:
+
+  ```bash
+  curl -sI https://strongpassword.site/ | grep -i '^vary'
+  ```
+
+  ```bash
+  curl -sI -H 'Accept: text/markdown' https://strongpassword.site/ | grep -i '^vary'
+  ```
+
 ## Проверка после деплоя
 
 - В логе джобы `deploy-production` есть строка `deployed <sha>`.

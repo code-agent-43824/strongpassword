@@ -14,5 +14,7 @@
 - [x] П. 6. Один canonical для русской страницы: `/` и `/ru/` указывают на `/`, `hreflang="ru"`
   ведёт на `/`, `/ru/` убран из `sitemap.xml`; тест держит `index.html` и `ru/index.html`
   одинаковыми.
-- [ ] П. 7. `Vary: Accept` у HTML-ответа главной: правка `deploy/caddy.example`
+- [~] П. 7. `Vary: Accept` у HTML-ответа главной: правка `deploy/caddy.example`
   с проверкой на локальном Caddy; на сервере — ручной шаг владельца.
+  Образец исправлен и проверен на Caddy 2.11.9; ждёт правки на сервере (`docs/OPERATIONS.md`,
+  «Правки конфига Caddy»).
