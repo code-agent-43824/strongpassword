@@ -10,12 +10,24 @@ const GOAL_INPUT_MAX_LENGTH = 80;
 const OFFLINE_GUESSES_PER_SECOND = 10_000_000_000;
 const SECONDS_PER_YEAR = 365.25 * 24 * 60 * 60;
 
+// A simplified transliteration: the Russian alphabet, then the letters that Ukrainian,
+// Belarusian, the Turkic Cyrillic alphabets (Kazakh, Kyrgyz, Tatar, Bashkir, Uzbek),
+// Serbian and Macedonian add to it.
 const CYRILLIC_TO_LATIN = {
   а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh",
   з: "z", и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o",
   п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts",
   ч: "ch", ш: "sh", щ: "sch", ъ: "", ы: "y", ь: "", э: "e", ю: "yu",
-  я: "ya"
+  я: "ya",
+  і: "i", ї: "yi", є: "ye", ґ: "g", ў: "u",
+  ә: "a", ғ: "g", қ: "k", ң: "n", ө: "o", ұ: "u", ү: "u", һ: "h",
+  җ: "zh", ҙ: "z", ҡ: "k", ҫ: "s", ҳ: "h",
+  ђ: "dj", ј: "j", љ: "lj", њ: "nj", ћ: "c", џ: "dz", ѓ: "g", ќ: "k", ѕ: "dz"
+};
+
+// Latin letters that do not decompose into a base letter and combining marks.
+const LATIN_LIGATURES = {
+  ß: "ss", æ: "ae", œ: "oe", ø: "o", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i", ħ: "h", ŧ: "t"
 };
 
 export const PURPOSE_PROFILES = {
@@ -132,11 +144,13 @@ export function goalStem(goal) {
 
   const transliterated = [...normalized]
     .map((character) => {
-      const lower = character.toLowerCase();
-      if (Object.hasOwn(CYRILLIC_TO_LATIN, lower)) {
-        return CYRILLIC_TO_LATIN[lower];
+      const latin = transliterateCharacter(character);
+      if (latin === null) {
+        // Dropping the letter would split the word and give a password the user
+        // does not recognise as their phrase.
+        throw goalError("goal_unsupported");
       }
-      return character;
+      return latin;
     })
     .join("");
 
@@ -154,15 +168,31 @@ export function goalStem(goal) {
   return stem;
 }
 
+// Returns the Latin spelling of one character, the character itself when it is not a letter
+// (digits, spaces and punctuation then act as word breaks), or null for a letter of
+// another script.
+function transliterateCharacter(character) {
+  const lower = character.toLowerCase();
+  if (Object.hasOwn(CYRILLIC_TO_LATIN, lower)) return CYRILLIC_TO_LATIN[lower];
+  if (Object.hasOwn(LATIN_LIGATURES, lower)) return LATIN_LIGATURES[lower];
+  if (/\p{M}/u.test(character)) return "";
+  if (!/\p{L}/u.test(character)) return character;
+
+  const base = character.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (/^[a-z]+$/.test(base)) return base;
+  if (Object.hasOwn(CYRILLIC_TO_LATIN, base)) return CYRILLIC_TO_LATIN[base];
+  return null;
+}
+
 export function estimateGoalLetterEntropy(goal) {
   const normalized = normalizeGoal(goal);
   let sourceEntropy = 0;
 
   for (const character of normalized) {
-    if (/[a-z]/i.test(character)) {
-      sourceEntropy += Math.log2(26);
-    } else if (/[а-яё]/i.test(character)) {
+    if (/\p{Script=Cyrillic}/u.test(character) && /\p{L}/u.test(character)) {
       sourceEntropy += Math.log2(33);
+    } else if (/\p{L}/u.test(character)) {
+      sourceEntropy += Math.log2(26);
     } else if (/[0-9]/.test(character)) {
       sourceEntropy += Math.log2(10);
     }

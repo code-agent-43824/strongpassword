@@ -138,4 +138,26 @@ describe("password core", () => {
     assert.throws(() => goalStem("   "), { code: "goal_required" });
     assert.throws(() => goalStem("🎯✨"), { code: "goal_unsupported" });
   });
+
+  it("spells other Cyrillic alphabets and accented Latin letters instead of dropping them", () => {
+    assert.equal(goalStem("їжак і єнот ґанок"), "YizhakIYenotGanok");
+    assert.equal(goalStem("ўсё добра"), "UseDobra");
+    assert.equal(goalStem("қазақ әліппесі"), "KazakAlippesi");
+    assert.equal(goalStem("љубав и њива"), "LjubavINjiva");
+    assert.equal(goalStem("café crème brûlée"), "CafeCremeBrulee");
+    assert.equal(goalStem("straße groß"), "StrasseGross");
+    assert.equal(goalStem("İstanbul ılık"), "IstanbulIlik");
+    assert.equal(goalStem("Ærø Łódź"), "AeroLodz");
+    assert.equal(goalStem("ёлка й"), "ElkaY");
+  });
+
+  it("refuses a letter it cannot spell rather than splitting the word around it", () => {
+    assert.throws(() => goalStem("Москва 北京"), { code: "goal_unsupported" });
+    assert.throws(() => goalStem("Αθήνα"), { code: "goal_unsupported" });
+  });
+
+  it("counts transliterated letters in the source estimate", () => {
+    assert.equal(Math.round(estimateGoalLetterEntropy("crème")), Math.round(5 * Math.log2(26)));
+    assert.equal(Math.round(estimateGoalLetterEntropy("ґанок")), Math.round(5 * Math.log2(26)));
+  });
 });
