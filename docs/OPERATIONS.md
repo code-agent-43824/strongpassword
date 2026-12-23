@@ -83,22 +83,32 @@ Push в `main` выкатывает сайт и MCP-сервис на strongpass
 CI конфиг Caddy не трогает: `deploy/caddy.example` — образец, и каждую его правку владелец
 переносит на сервер руками, затем `sudo systemctl reload caddy`.
 
-- **`Vary: Accept` у HTML-версии главной** (2026-12-23). Рядом со строкой `@homepage path /`
-  добавьте:
+Правки от 2026-12-23, проверены на локальном Caddy 2.11.9:
 
-  ```
-  header @homepage Vary "Accept"
-  ```
+- `Vary: Accept` у HTML-версии главной;
+- `handle_errors`: неизвестный адрес отдаёт `404.html` с кодом 404;
+- `Cache-Control: no-cache` для файлов сайта; `no-store` от MCP остаётся.
 
-  Проверка — оба ответа должны содержать `vary: Accept`:
+Проверка:
 
-  ```bash
-  curl -sI https://strongpassword.site/ | grep -i '^vary'
-  ```
+```bash
+curl -sI https://strongpassword.site/ | grep -iE '^(vary|cache-control)'
+```
 
-  ```bash
-  curl -sI -H 'Accept: text/markdown' https://strongpassword.site/ | grep -i '^vary'
-  ```
+```bash
+curl -s -w '%{http_code}\n' https://strongpassword.site/no-such-page | tail -3
+```
+
+```bash
+curl -sI https://strongpassword.site/mcp/health | grep -i '^cache-control'
+```
+
+## Проверка по расписанию
+
+`.github/workflows/uptime.yml` каждые полчаса запускает `scripts/check-live.sh`. Если сайт
+не ответил трижды подряд, открывается issue на владельца; когда сайт снова отвечает, issue
+закрывается. GitHub может запускать проверку с задержкой и отключает расписание после 60 дней
+без активности в репозитории (включается во вкладке Actions).
 
 ## Проверка после деплоя
 

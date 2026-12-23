@@ -69,3 +69,4 @@ runs both on every push. There is no linter, formatter or build step, and no npm
   site goes into that list, or it becomes public.
 - The files in `deploy/` are reference copies that CI never applies; changing them is manual
   work on the server.
+- `.github/workflows/uptime.yml` checks production every half hour and opens an issue on an outage.
