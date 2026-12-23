@@ -88,6 +88,9 @@ SHA-256 из `.well-known/agent-skills/index.json` сейчас совпадае
 `index.html` и `ru/index.html` различаются только адресами, при этом canonical каждой указывает на
 себя. Для поисковиков это дубль одной страницы.
 
+**Исправлено 2026-12-23:** обе копии указывают canonical `/`, `hreflang="ru"` ведёт на `/`,
+`/ru/` убран из `sitemap.xml`, переключатель языка ведёт на `/`; `test/seo.test.js`.
+
 ### 7. HTML-версия главной без `Vary: Accept`
 
 По адресу `/` отдаётся HTML или markdown в зависимости от `Accept`. Markdown-ответ несёт

@@ -20,8 +20,10 @@ runs both on every push. There is no linter, formatter or build step, and no npm
 
 ## What the code does not show
 
-- The generator page exists three times: `index.html`, `ru/index.html`, `en/index.html`. They differ
-  in `lang`, canonical and alternate URLs and localized text; a markup change goes into all three.
+- The generator page exists three times: `index.html`, `ru/index.html`, `en/index.html`.
+  `ru/index.html` is a byte copy of `index.html` whose canonical is `/`; `en/index.html` differs in
+  `lang`, URLs and localized text. A markup change goes into all three; `test/seo.test.js` fails
+  when the two Russian copies differ or the sitemap and canonicals disagree.
 - UI strings live in the `dictionary` object in `app.js`, one block per language; both change together.
 - `index.md` is the markdown home page served for `Accept: text/markdown`. Its `x-markdown-tokens`
   header is the word count of `index.md` (`wc -w`): the deploy writes it to `.markdown-tokens` in

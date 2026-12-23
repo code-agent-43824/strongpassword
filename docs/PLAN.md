@@ -11,7 +11,7 @@
   (проверка замером в Chromium).
 - [x] П. 5. Навык для агентов (`SKILL.md`) приведён к нынешнему сайту без перепечатки чисел;
   тест сверяет SHA-256 в `.well-known/agent-skills/index.json` с файлом.
-- [ ] П. 6. Один canonical для русской страницы: `/` и `/ru/` указывают на `/`, `hreflang="ru"`
+- [x] П. 6. Один canonical для русской страницы: `/` и `/ru/` указывают на `/`, `hreflang="ru"`
   ведёт на `/`, `/ru/` убран из `sitemap.xml`; тест держит `index.html` и `ru/index.html`
   одинаковыми.
 - [ ] П. 7. `Vary: Accept` у HTML-ответа главной: правка `deploy/caddy.example`

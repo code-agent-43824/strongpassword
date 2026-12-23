@@ -343,7 +343,7 @@ function generateGoalOnEnter(event) {
 }
 
 function setLanguage(event) {
-  const target = event.target.value === "en" ? "/en/" : "/ru/";
+  const target = event.target.value === "en" ? "/en/" : "/";
   if (window.location.pathname !== target) {
     window.location.assign(target);
     return;
