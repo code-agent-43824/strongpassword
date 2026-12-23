@@ -45,6 +45,19 @@ strongpassword.site {
 
 	file_server
 
+	# 404.html ships with each release. Answers proxied from the MCP server are left alone.
+	handle_errors {
+		@notFound expression {err.status_code} == 404
+		handle @notFound {
+			rewrite * /404.html
+			file_server
+		}
+	}
+
+	# File names do not change between releases, so browsers must revalidate (ETag) or they
+	# may run an old app.js with new HTML. "?" keeps the no-store the MCP server sends.
+	header ?Cache-Control "no-cache"
+
 	@homepage path /
 	# The handler above serves markdown at / to Accept: text/markdown, so caches must key
 	# the HTML answer on Accept too.

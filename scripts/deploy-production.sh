@@ -49,8 +49,8 @@ switch_to() {
 }
 
 wait_for_health() {
-  local attempt body
-  for attempt in $(seq 1 30); do
+  local body
+  for _ in $(seq 1 30); do
     body="$(curl --fail --silent --show-error --max-time 3 "$1/mcp/health" 2>/dev/null || true)"
     if [[ "${body}" == *'"ok":true'* ]]; then
       return 0

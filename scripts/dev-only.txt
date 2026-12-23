@@ -1,5 +1,6 @@
 # Top-level entries that the deploy drops from a release after the server-side
 # tests: they are for development, not for the site. One name per line.
+.gitattributes
 .github
 .gitignore
 AGENTS.md
