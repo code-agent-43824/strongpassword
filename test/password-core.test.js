@@ -11,6 +11,7 @@ import {
   generatePassword,
   goalStem,
   normalizeOptions,
+  secureRandomInt,
   strengthLabel
 } from "../src/password-core.js";
 
@@ -67,6 +68,42 @@ describe("password core", () => {
     assert.equal(strengthLabel(140), "excellent");
   });
 
+  it("counts exactly the passwords that contain every selected group", () => {
+    // 8 digits and 10 symbols, length 8: all strings minus those missing a group.
+    const options = { lower: false, upper: false, digits: true, symbols: true, length: 8 };
+    const expected = Math.log2(18 ** 8 - 10 ** 8 - 8 ** 8);
+
+    assert.ok(Math.abs(estimateEntropy("2!345678", options) - expected) < 1e-9);
+  });
+
+  it("draws every character group in proportion, without favouring small groups", () => {
+    const options = { ...PRESETS.disposable, length: 16 };
+    const digits = characterGroups(options).find((group) => group.includes("2"));
+    const pool = characterGroups(options).join("").length;
+    const rounds = 4000;
+    let seen = 0;
+    for (let round = 0; round < rounds; round += 1) {
+      seen += [...generatePassword(options)].filter((character) => digits.includes(character)).length;
+    }
+
+    // Requiring one digit lifts the share a little (1 / (1 - P(no digit))); one guaranteed
+    // digit per password would lift it by about a quarter.
+    const ratio = seen / (rounds * 16) / (digits.length / pool);
+    assert.ok(ratio > 1.05 && ratio < 1.2, `digit share is ${ratio} of its pool share`);
+  });
+
+  it("gives every random default at least the target of its own profile", () => {
+    for (const [name, profile] of Object.entries(PRESETS)) {
+      const entropy = estimateEntropy(generatePassword(profile), profile);
+      assert.ok(entropy >= profile.targetBits, `${name}: ${entropy} < ${profile.targetBits}`);
+    }
+  });
+
+  it("rejects a random range wider than one 32-bit draw", () => {
+    assert.throws(() => secureRandomInt(2 ** 32 + 1), RangeError);
+    assert.ok(secureRandomInt(2 ** 32) < 2 ** 32);
+  });
+
   it("builds a compatible goal stem from Russian text", () => {
     assert.equal(goalStem("  звонить маме каждую неделю  "), "ZvonitMameKazhduyuNedelyu");
   });
@@ -115,7 +152,7 @@ describe("password core", () => {
       [60, 61, 62, 63, 64, 65, 65.5, 66]
     );
     assert.deepEqual(profiles.map(({ level }) => level), [1, 2, 3, 4, 5, 6, 7, 8]);
-    assert.deepEqual(profiles.map(({ length }) => length), [10, 12, 12, 14, 14, 16, 18, 22]);
+    assert.deepEqual(profiles.map(({ length }) => length), [11, 12, 12, 14, 14, 16, 18, 22]);
     assert.deepEqual(
       profiles.map(({ symbols }) => symbols),
       [true, false, true, false, true, false, true, false]
@@ -149,6 +186,32 @@ describe("password core", () => {
     assert.equal(goalStem("İstanbul ılık"), "IstanbulIlik");
     assert.equal(goalStem("Ærø Łódź"), "AeroLodz");
     assert.equal(goalStem("ёлка й"), "ElkaY");
+  });
+
+  it("does not count repeated text as new strength", () => {
+    const { targetBits } = PRESETS.recovery;
+    const once = estimateGoalLetterEntropy("password");
+
+    for (const goal of ["password password password password", "a".repeat(30), "word ".repeat(16)]) {
+      const result = buildGoalPassword(goal, { targetBits });
+      assert.ok(estimateGoalLetterEntropy(goal) < once + 10, goal);
+      assert.ok(result.additionalLetters > 0, goal);
+      assert.ok(result.totalEntropy >= targetBits, goal);
+    }
+  });
+
+  it("cuts a long goal between words and says so", () => {
+    const long = buildGoalPassword("звонить маме каждую неделю и не забывать");
+    assert.equal(long.password, "ZvonitMameKazhduyuNedelyuINe");
+    assert.equal(long.truncated, true);
+    assert.equal(buildGoalPassword("звонить маме каждую неделю").truncated, false);
+    assert.equal(goalStem("a b c d e f g h i"), "ABCDEFGH");
+    assert.equal(goalStem("x".repeat(40)).length, 32);
+  });
+
+  it("ignores invisible characters inside a word", () => {
+    assert.equal(goalStem("pass\u200Bword"), "Password");
+    assert.equal(goalStem("pass\u00ADword"), "Password");
   });
 
   it("refuses a letter it cannot spell rather than splitting the word around it", () => {

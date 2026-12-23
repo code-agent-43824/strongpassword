@@ -17,6 +17,7 @@ const state = {
   password: "",
   error: "",
   copied: false,
+  inClipboard: false,
   visible: true,
   timer: null,
   countdown: 45,
@@ -34,7 +35,7 @@ const dictionary = {
     goalMode: "Пароль-цель",
     goalLabel: "Что вы хотите помнить или изменить?",
     goalPlaceholder: "Например: звонить маме каждую неделю",
-    goalHint: "Оценка считается побуквенно и не учитывает словарный или целевой подбор. Текст остаётся только в браузере.",
+    goalHint: "Оценка считается побуквенно и не учитывает словарный или целевой подбор. Повторы её почти не увеличивают. Текст остаётся только в браузере.",
     goalRequired: "Сначала введите цель.",
     goalUnsupported: "Пароль-цель понимает кириллицу, латиницу и цифры. Уберите буквы других алфавитов.",
     noCharacterGroups: "Выберите хотя бы один набор символов.",
@@ -50,7 +51,7 @@ const dictionary = {
     server: "Серверы и админки",
     recovery: "Резервный код",
     level: "Уровень",
-    characters: "знаков",
+    characters: { one: "знак", few: "знака", many: "знаков" },
     withSymbols: "со спецсимволами",
     withoutSymbols: "без спецсимволов",
     profileMinimum: "минимум для цели",
@@ -59,15 +60,15 @@ const dictionary = {
     profileGoalEnough: "Фраза уже перекрывает минимум, поэтому пароль не меняется.",
     profileGoalSuffix: "Фраза ниже минимума — назначение добавило хвост.",
     targetYears: "Ориентир полного перебора",
-    years: "лет",
-    year: "год",
-    yearsFew: "года",
-    months: "месяцев",
-    goalEnough: "Букв достаточно; дополнительный хвост не нужен.",
+    years: { one: "год", few: "года", many: "лет" },
+    months: { one: "месяц", few: "месяца", many: "месяцев" },
+    goalEnough: "Букв достаточно; дополнительный хвост не нужен. Если сайт требует цифру или символ, допишите их сами.",
     goalMore: "Для выбранного уровня лучше добавить ещё",
-    letters: "букв. Пока добавлен хвост:",
-    digitsCount: "цифр",
-    symbolsCount: "символов",
+    letters: { one: "букву", few: "буквы", many: "букв" },
+    goalSuffix: "Пока добавлен хвост:",
+    digitsCount: { one: "цифра", few: "цифры", many: "цифр" },
+    symbolsCount: { one: "символ", few: "символа", many: "символов" },
+    goalTruncated: "Фраза длинная: в пароль вошло только её начало.",
     length: "Длина",
     lower: "a-z",
     upper: "A-Z",
@@ -76,6 +77,7 @@ const dictionary = {
     generate: "Сгенерировать",
     copy: "Копировать",
     copied: "Скопировано",
+    clipboardNote: "Пароль остаётся в буфере обмена, пока вы не скопируете что-то другое.",
     show: "Показать",
     hide: "Скрыть",
     entropy: "Энтропия",
@@ -113,7 +115,7 @@ const dictionary = {
     goalMode: "Goal password",
     goalLabel: "What do you want to remember or change?",
     goalPlaceholder: "For example: call my mother every week",
-    goalHint: "The estimate counts characters and excludes dictionary or goal-aware guessing. The text stays only in your browser.",
+    goalHint: "The estimate counts characters and excludes dictionary or goal-aware guessing. Repeats add almost nothing to it. The text stays only in your browser.",
     goalRequired: "Enter a goal first.",
     goalUnsupported: "Goal passwords accept Cyrillic and Latin letters and numbers. Remove letters from other scripts.",
     noCharacterGroups: "Select at least one character group.",
@@ -129,7 +131,7 @@ const dictionary = {
     server: "Servers and admin panels",
     recovery: "Recovery code",
     level: "Level",
-    characters: "characters",
+    characters: { one: "character", other: "characters" },
     withSymbols: "with symbols",
     withoutSymbols: "without symbols",
     profileMinimum: "goal minimum",
@@ -138,15 +140,15 @@ const dictionary = {
     profileGoalEnough: "The phrase already exceeds the minimum, so the password stays unchanged.",
     profileGoalSuffix: "The phrase is below the minimum, so the purpose added a suffix.",
     targetYears: "Full-search target",
-    years: "years",
-    year: "year",
-    yearsFew: "years",
-    months: "months",
-    goalEnough: "There are enough letters; no extra suffix is needed.",
+    years: { one: "year", other: "years" },
+    months: { one: "month", other: "months" },
+    goalEnough: "There are enough letters; no extra suffix is needed. If a site requires a digit or symbol, add one yourself.",
     goalMore: "For this profile, add about",
-    letters: "letters. A suffix was added for now:",
-    digitsCount: "digits",
-    symbolsCount: "symbols",
+    letters: { one: "letter", other: "letters" },
+    goalSuffix: "A suffix was added for now:",
+    digitsCount: { one: "digit", other: "digits" },
+    symbolsCount: { one: "symbol", other: "symbols" },
+    goalTruncated: "The phrase is long: only its beginning went into the password.",
     length: "Length",
     lower: "a-z",
     upper: "A-Z",
@@ -155,6 +157,7 @@ const dictionary = {
     generate: "Generate",
     copy: "Copy",
     copied: "Copied",
+    clipboardNote: "The password stays in the clipboard until you copy something else.",
     show: "Show",
     hide: "Hide",
     entropy: "Entropy",
@@ -248,6 +251,7 @@ function createPassword() {
     }
     state.error = "";
     state.copied = false;
+    state.inClipboard = false;
     state.visible = true;
     state.countdown = 45;
     restartTimer();
@@ -267,6 +271,7 @@ async function copyPassword() {
   try {
     await navigator.clipboard.writeText(state.password);
     state.copied = true;
+    state.inClipboard = true;
     state.error = "";
     render();
     setTimeout(() => {
@@ -393,10 +398,13 @@ function render() {
   elements.password.type = state.visible ? "text" : "password";
   elements.password.placeholder = t.empty;
   elements.password.dataset.size = passwordSize(state.password);
-  elements.entropy.textContent = state.password ? String(entropy) : "0";
+  elements.entropy.textContent = state.password ? String(Math.round(entropy)) : "0";
   elements.strength.textContent = state.password ? t.strengths[label] : "-";
   elements.crack.textContent = state.password ? formatCrackTime(crackYears, t) : "-";
-  elements.countdown.textContent = state.visible && state.password ? t.visible + " " + state.countdown + " " + t.seconds : "";
+  elements.countdown.textContent = [
+    state.visible && state.password ? `${t.visible} ${state.countdown} ${t.seconds}.` : "",
+    state.inClipboard && state.password ? t.clipboardNote : ""
+  ].filter(Boolean).join(" ");
   const errorMessages = {
     goal_required: t.goalRequired,
     goal_unsupported: t.goalUnsupported,
@@ -438,7 +446,7 @@ function renderPurposeChoices(t) {
       continue;
     }
     const symbolPolicy = profile.symbols ? t.withSymbols : t.withoutSymbols;
-    meta.textContent = `${profile.length} ${t.characters} · ${symbolPolicy}`;
+    meta.textContent = `${counted(profile.length, t.characters)} · ${symbolPolicy}`;
   }
 }
 
@@ -464,36 +472,32 @@ function renderProfile(t, entropy) {
     ? formatCrackTime(estimateCrackYears(entropy), t)
     : "-";
   elements.profileHint.textContent =
-    `${t.level} ${profile.level}/8 · ${profile.length} ${t.characters} · ` +
+    `${t.level} ${profile.level}/8 · ${counted(profile.length, t.characters)} · ` +
     `${symbolPolicy} · ${t.profileActual}: ${actual}`;
 }
 
 function goalFeedback(t) {
   if (state.mode !== "goal" || !state.goalResult) return "";
-  if (state.goalResult.additionalLetters === 0) return t.goalEnough;
-  return `${t.goalMore} ${state.goalResult.additionalLetters} ${t.letters} ` +
-    `${state.goalResult.digitCount} ${t.digitsCount} + ` +
-    `${state.goalResult.symbolCount} ${t.symbolsCount}.`;
+  const { additionalLetters, digitCount, symbolCount, truncated } = state.goalResult;
+  const advice = additionalLetters === 0
+    ? t.goalEnough
+    : `${t.goalMore} ${counted(additionalLetters, t.letters)}. ${t.goalSuffix} ` +
+      `${counted(digitCount, t.digitsCount)} + ${counted(symbolCount, t.symbolsCount)}.`;
+  return truncated ? `${t.goalTruncated} ${advice}` : advice;
 }
 
 function formatCrackTime(years, t) {
-  if (years >= 100) return `100+ ${t.years}`;
-  if (years >= 1) {
-    const rounded = Math.max(1, Math.round(years));
-    return `≈ ${rounded} ${yearUnit(rounded, t)}`;
-  }
-  const months = Math.max(1, Math.round(years * 12));
-  return `≈ ${months} ${t.months}`;
+  if (years >= 100) return `100+ ${plural(100, t.years)}`;
+  if (years >= 1) return `≈ ${counted(Math.round(years), t.years)}`;
+  return `≈ ${counted(Math.max(1, Math.round(years * 12)), t.months)}`;
 }
 
-function yearUnit(years, t) {
-  if (state.lang !== "ru") return years === 1 ? t.year : t.years;
-  const lastTwo = years % 100;
-  if (lastTwo >= 11 && lastTwo <= 14) return t.years;
-  const last = years % 10;
-  if (last === 1) return t.year;
-  if (last >= 2 && last <= 4) return t.yearsFew;
-  return t.years;
+function counted(count, forms) {
+  return `${count} ${plural(count, forms)}`;
+}
+
+function plural(count, forms) {
+  return forms[new Intl.PluralRules(state.lang).select(count)];
 }
 
 function passwordSize(password) {

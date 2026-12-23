@@ -9,7 +9,7 @@ StrongPassword is a private, client-side strong password generator.
 - Never uses look-alike characters such as O, 0, I, and l.
 - Supports eight purpose levels for one-time, social, AI, government, banking,
   primary-email/password-manager, infrastructure, and recovery scenarios.
-- Shows a live eight-card level ladder. Random defaults progress from 10 to 22
+- Shows a live eight-card level ladder. Random defaults progress from 11 to 22
   characters and alternate symbol compatibility, so every purpose change is
   visible.
 - Shows both modes in a two-position switch and every purpose in one

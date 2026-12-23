@@ -6,6 +6,8 @@ const SYMBOLS = "!@#$%&*?_-";
 const GOAL_DIGITS = "23456789";
 const GOAL_SYMBOLS = "!@#$%&*?";
 const GOAL_STEM_MAX_LENGTH = 32;
+const GOAL_STEM_MAX_WORDS = 8;
+const GOAL_REPEAT_MIN_LENGTH = 3;
 const GOAL_INPUT_MAX_LENGTH = 80;
 const OFFLINE_GUESSES_PER_SECOND = 10_000_000_000;
 const SECONDS_PER_YEAR = 365.25 * 24 * 60 * 60;
@@ -31,7 +33,7 @@ const LATIN_LIGATURES = {
 };
 
 export const PURPOSE_PROFILES = {
-  disposable: profile(60, 10, true, 1),
+  disposable: profile(60, 11, true, 1),
   social: profile(61, 12, false, 2),
   ai: profile(62, 12, true, 3),
   government: profile(63, 14, false, 4),
@@ -81,21 +83,20 @@ export function characterGroups(options) {
   return groups;
 }
 
+// Draws whole passwords until one contains every selected group. Placing one character of
+// each group first would favour the small groups; this way every allowed password is
+// equally likely, and estimateEntropy is exact.
 export function generatePassword(options = {}, random = secureRandomInt) {
   const normalized = normalizeOptions(options);
   const groups = characterGroups(normalized);
   const pool = groups.join("");
-  const password = [];
+  let password;
 
-  for (const group of groups) {
-    password.push(pick(group, random));
-  }
+  do {
+    password = randomCharacters(pool, normalized.length, random);
+  } while (!groups.every((group) => [...password].some((character) => group.includes(character))));
 
-  while (password.length < normalized.length) {
-    password.push(pick(pool, random));
-  }
-
-  return shuffle(password, random).join("");
+  return password;
 }
 
 export function generateGoalPassword(goal, options = {}, random = secureRandomInt) {
@@ -104,7 +105,7 @@ export function generateGoalPassword(goal, options = {}, random = secureRandomIn
 
 export function buildGoalPassword(goal, options = {}, random = secureRandomInt) {
   const targetBits = normalizeTargetBits(options.targetBits);
-  const stem = goalStem(goal);
+  const { stem, truncated } = spellGoal(goal);
   const letterEntropy = estimateGoalLetterEntropy(goal);
   const missingBits = Math.max(0, targetBits - letterEntropy);
   let suffixLength = Math.ceil(missingBits / 3);
@@ -122,7 +123,8 @@ export function buildGoalPassword(goal, options = {}, random = secureRandomInt) 
     password: suffix ? `${stem}-${suffix}` : stem,
     letterEntropy: Math.round(letterEntropy),
     suffixEntropy,
-    totalEntropy: Math.round(letterEntropy + suffixEntropy),
+    totalEntropy: letterEntropy + suffixEntropy,
+    truncated,
     targetBits,
     missingBits: Math.max(0, Math.ceil(targetBits - letterEntropy)),
     additionalLetters: Math.max(0, Math.ceil(missingBits / Math.log2(26))),
@@ -132,11 +134,11 @@ export function buildGoalPassword(goal, options = {}, random = secureRandomInt) 
 }
 
 export function goalStem(goal) {
-  const normalized = String(goal ?? "")
-    .normalize("NFKC")
-    .trim()
-    .replace(/\s+/g, " ")
-    .slice(0, GOAL_INPUT_MAX_LENGTH);
+  return spellGoal(goal).stem;
+}
+
+function spellGoal(goal) {
+  const normalized = normalizeGoal(goal);
 
   if (!normalized) {
     throw goalError("goal_required");
@@ -154,18 +156,23 @@ export function goalStem(goal) {
     })
     .join("");
 
-  const words = transliterated.match(/[a-z0-9]+/gi) || [];
-  const stem = words
-    .slice(0, 8)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-    .join("")
-    .slice(0, GOAL_STEM_MAX_LENGTH);
+  const words = (transliterated.match(/[a-z0-9]+/gi) || [])
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase());
 
-  if (!stem) {
+  if (words.length === 0) {
     throw goalError("goal_unsupported");
   }
 
-  return stem;
+  // Keep whole words; only a first word longer than the limit is cut.
+  let stem = words[0].slice(0, GOAL_STEM_MAX_LENGTH);
+  let used = 1;
+  while (used < Math.min(words.length, GOAL_STEM_MAX_WORDS)
+    && stem.length + words[used].length <= GOAL_STEM_MAX_LENGTH) {
+    stem += words[used];
+    used += 1;
+  }
+
+  return { stem, truncated: stem.length < words.join("").length };
 }
 
 // Returns the Latin spelling of one character, the character itself when it is not a letter
@@ -175,7 +182,8 @@ function transliterateCharacter(character) {
   const lower = character.toLowerCase();
   if (Object.hasOwn(CYRILLIC_TO_LATIN, lower)) return CYRILLIC_TO_LATIN[lower];
   if (Object.hasOwn(LATIN_LIGATURES, lower)) return LATIN_LIGATURES[lower];
-  if (/\p{M}/u.test(character)) return "";
+  // Combining marks and invisible format characters (zero-width space, soft hyphen).
+  if (/[\p{M}\p{Cf}]/u.test(character)) return "";
   if (!/\p{L}/u.test(character)) return character;
 
   const base = character.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -198,20 +206,45 @@ export function estimateGoalLetterEntropy(goal) {
     }
   }
 
-  const stem = goalStem(goal);
-  const outputEntropy = [...stem].reduce((total, character) => {
-    if (/[a-z]/i.test(character)) return total + Math.log2(26);
-    if (/[0-9]/.test(character)) return total + Math.log2(10);
-    return total;
-  }, 0);
+  return Math.min(sourceEntropy, stemEntropy(goalStem(goal)));
+}
 
-  return Math.min(sourceEntropy, outputEntropy);
+// Bits of the cheapest description of the stem: each character is either spelled out or
+// covered by a copy of earlier text, which costs only its position and length. Without the
+// copies "PasswordPassword" would count as twice the strength of "Password".
+function stemEntropy(stem) {
+  const text = stem.toLowerCase();
+  const best = [0];
+
+  for (let end = 1; end <= text.length; end += 1) {
+    best[end] = best[end - 1] + Math.log2(/[0-9]/.test(text[end - 1]) ? 10 : 26);
+    for (let start = 1; start <= end - GOAL_REPEAT_MIN_LENGTH; start += 1) {
+      if (text.indexOf(text.slice(start, end)) < start) {
+        best[end] = Math.min(best[end], best[start] + Math.log2(start) + Math.log2(text.length));
+      }
+    }
+  }
+
+  return best[text.length];
 }
 
 export function estimateEntropy(password, options = {}) {
   if (!password) return 0;
-  const poolSize = characterGroups(normalizeOptions(options)).join("").length;
-  return Math.round(password.length * Math.log2(poolSize));
+  return Math.log2(countPasswords(characterGroups(options), password.length));
+}
+
+// Passwords of this length that contain every group, by inclusion–exclusion over the
+// groups left out.
+function countPasswords(groups, length) {
+  const poolSize = groups.join("").length;
+  let count = 0;
+
+  for (let subset = 0; subset < 2 ** groups.length; subset += 1) {
+    const omitted = groups.filter((_, index) => subset & (1 << index));
+    count += (-1) ** omitted.length * (poolSize - omitted.join("").length) ** length;
+  }
+
+  return Math.max(1, count);
 }
 
 export function strengthLabel(entropy) {
@@ -244,8 +277,9 @@ export function targetBitsForYears(years) {
 }
 
 export function secureRandomInt(max) {
-  if (!Number.isInteger(max) || max <= 0) {
-    throw new Error("Random max must be a positive integer.");
+  const range = 0x100000000;
+  if (!Number.isInteger(max) || max <= 0 || max > range) {
+    throw new RangeError("Random max must be an integer from 1 to 2^32.");
   }
 
   const cryptoRef = globalThis.crypto;
@@ -255,7 +289,6 @@ export function secureRandomInt(max) {
     });
   }
 
-  const range = 0x100000000;
   const limit = range - (range % max);
   const values = new Uint32Array(1);
 
@@ -268,15 +301,6 @@ export function secureRandomInt(max) {
 
 function pick(chars, random) {
   return chars[random(chars.length)];
-}
-
-function shuffle(items, random) {
-  const copy = [...items];
-  for (let index = copy.length - 1; index > 0; index -= 1) {
-    const swapIndex = random(index + 1);
-    [copy[index], copy[swapIndex]] = [copy[swapIndex], copy[index]];
-  }
-  return copy;
 }
 
 function normalizeGoal(goal) {
