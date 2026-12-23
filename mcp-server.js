@@ -6,6 +6,7 @@ const PROTOCOL_VERSION = "2025-11-25";
 const SUPPORTED_PROTOCOL_VERSIONS = new Set([PROTOCOL_VERSION, "2025-03-26"]);
 const PORT = Number(process.env.PORT || process.env.MCP_PORT || 3003);
 const HOST = process.env.HOST || "127.0.0.1";
+const MAX_BODY_BYTES = 65536;
 
 const allowedOrigins = new Set([
   "https://strongpassword.site",
@@ -131,11 +132,15 @@ const prompts = [
 
 export function handleJsonRpc(message) {
   if (!message || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
-    return jsonRpcError(message?.id ?? null, -32600, "Invalid Request");
+    return jsonRpcError(isRequestId(message?.id) ? message.id : null, -32600, "Invalid Request");
   }
 
   if (!Object.hasOwn(message, "id")) {
     return null;
+  }
+
+  if (!isRequestId(message.id)) {
+    return jsonRpcError(null, -32600, "Request id must be a string, a number or null");
   }
 
   switch (message.method) {
@@ -232,6 +237,10 @@ export function createServer() {
 
     try {
       const body = await readBody(request);
+      if (body === null) {
+        sendJson(response, 413, jsonRpcError(null, -32600, "Request body too large"));
+        return;
+      }
       const parsed = JSON.parse(body);
 
       if (Array.isArray(parsed)) {
@@ -247,8 +256,7 @@ export function createServer() {
 
       sendJson(response, 200, result);
     } catch (error) {
-      const code = error.message === "Request body too large" ? 413 : 400;
-      sendJson(response, code, jsonRpcError(null, -32700, error.message || "Parse error"));
+      sendJson(response, 400, jsonRpcError(null, -32700, error.message || "Parse error"));
     }
   });
 }
@@ -314,6 +322,10 @@ function jsonRpcError(id, code, message) {
   };
 }
 
+function isRequestId(id) {
+  return id === null || typeof id === "string" || typeof id === "number";
+}
+
 function isAllowedOrigin(origin) {
   return !origin || allowedOrigins.has(origin);
 }
@@ -331,19 +343,24 @@ function sendJson(response, statusCode, payload) {
   response.end(JSON.stringify(payload));
 }
 
+// Resolves with the body text, or null once it exceeds MAX_BODY_BYTES. The rest is then
+// read and discarded: destroying the request would close the connection before the
+// client sees the 413 answer.
 function readBody(request) {
   return new Promise((resolve, reject) => {
-    let body = "";
+    const chunks = [];
+    let size = 0;
 
-    request.setEncoding("utf8");
     request.on("data", (chunk) => {
-      body += chunk;
-      if (body.length > 65536) {
-        reject(new Error("Request body too large"));
-        request.destroy();
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        chunks.length = 0;
+        resolve(null);
+        return;
       }
+      chunks.push(chunk);
     });
-    request.on("end", () => resolve(body));
+    request.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     request.on("error", reject);
   });
 }

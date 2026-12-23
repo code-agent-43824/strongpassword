@@ -95,6 +95,33 @@ test("returns JSON-RPC invalid params over HTTP without exposing an exception", 
   assert.doesNotMatch(payload.error.message, /Cannot read properties/);
 });
 
+test("rejects request ids that JSON-RPC does not allow", () => {
+  for (const id of [{ a: 1 }, [1], true]) {
+    const response = handleJsonRpc({ jsonrpc: "2.0", id, method: "ping" });
+    assert.equal(response.error.code, -32600);
+    assert.equal(response.id, null);
+  }
+  for (const id of ["a", 0, null]) {
+    assert.deepEqual(handleJsonRpc({ jsonrpc: "2.0", id, method: "ping" }), { jsonrpc: "2.0", id, result: {} });
+  }
+});
+
+test("answers 413 to a body over 64 KiB, counted in bytes, and keeps serving", async (t) => {
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const post = (body) => fetch(`http://127.0.0.1:${server.address().port}/mcp`, { method: "POST", body });
+  const padded = (pad) => JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping", pad });
+
+  assert.equal((await post(padded("a".repeat(60_000)))).status, 200);
+  for (const pad of ["a".repeat(70_000), "a".repeat(2_000_000), "я".repeat(40_000)]) {
+    const response = await post(padded(pad));
+    assert.equal(response.status, 413);
+    assert.equal((await response.json()).error.message, "Request body too large");
+  }
+  assert.equal((await post(padded("я"))).status, 200);
+});
+
 test("lists public resources only", () => {
   const response = handleJsonRpc({
     jsonrpc: "2.0",

@@ -41,6 +41,9 @@
           },
           "400": {
             "description": "Invalid request"
+          },
+          "413": {
+            "description": "Request body over 64 KiB"
           }
         }
       }
