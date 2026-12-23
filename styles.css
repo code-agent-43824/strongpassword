@@ -354,6 +354,10 @@ button:disabled {
 
 .purpose-option strong {
   line-height: 1.25;
+  /* A long word such as "Одноразовый" is wider than a phone-sized card: hyphenate it,
+     or break it where hyphenation is unavailable, rather than letting the badge cover it. */
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 .purpose-option i {
@@ -616,5 +620,16 @@ code {
 
   .purpose-option > span {
     min-height: 104px;
+    padding: 10px;
+  }
+
+  .purpose-option b {
+    grid-template-columns: minmax(0, 1fr) 20px;
+    gap: 6px;
+  }
+
+  .purpose-option i {
+    min-width: 20px;
+    height: 20px;
   }
 }
